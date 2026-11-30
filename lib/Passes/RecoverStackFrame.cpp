@@ -410,6 +410,31 @@ llvm::PreservedAnalyses RecoverStackFramePass::run(
     return llvm::PreservedAnalyses::all();
   }
 
+  // Skip functions with remill control-transfer or error/missing_block exits.
+  // In obfuscated handlers, inttoptr patterns are MBA-computed addresses,
+  // not real stack accesses. Replacing them with alloca GEPs creates
+  // uninitialized loads that GVN folds to undef, collapsing the function.
+  for (const auto &BB : F) {
+    for (const auto &I : BB) {
+      if (auto *CI = llvm::dyn_cast<llvm::CallInst>(&I)) {
+        if (auto *callee = CI->getCalledFunction()) {
+          auto name = callee->getName();
+          if (name == "__remill_error" || name == "__remill_missing_block" ||
+              name == "__remill_jump" || name == "__remill_function_call" ||
+              name == "__remill_function_return" ||
+              name == "__omill_missing_block_handler" ||
+              name == "__omill_dispatch_jump" ||
+              name == "__omill_dispatch_call") {
+            if (debugStackFrame())
+              llvm::errs() << "[RSF] " << F.getName()
+                           << ": skipped (has " << name << " exits)\n";
+            return llvm::PreservedAnalyses::all();
+          }
+        }
+      }
+    }
+  }
+
   auto base_values = findStackBaseValues(F);
   if (base_values.empty()) {
     if (debugStackFrame())
