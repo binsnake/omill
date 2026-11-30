@@ -300,8 +300,10 @@ static bool hasRemillControlTransfer(const llvm::Function &F) {
         continue;
       auto name = callee->getName();
       if (name == "__remill_jump" || name == "__remill_function_call" ||
-          name == "__remill_function_return" ||
-          name == "__omill_dispatch_jump" || name == "__omill_dispatch_call") {
+          name == "__remill_function_return" || name == "__remill_error" ||
+          name == "__remill_missing_block" ||
+          name == "__omill_dispatch_jump" || name == "__omill_dispatch_call" ||
+          name == "__omill_missing_block_handler") {
         return true;
       }
       // Before full control-flow lowering, lifted traces can still contain
